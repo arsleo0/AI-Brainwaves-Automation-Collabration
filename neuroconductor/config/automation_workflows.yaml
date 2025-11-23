@@ -1,0 +1,368 @@
+# NeuroConductor Automation Workflows
+# Define complex automation sequences triggered by mental states
+
+# =============================================================================
+# Deep Work Mode
+# =============================================================================
+workflows:
+  deep_work:
+    name: "Deep Work Mode"
+    description: "Optimize environment for focused, uninterrupted work"
+    trigger:
+      state: deep_focus
+      duration: 5.0
+      confidence: 0.8
+
+    entry_actions:
+      - type: notification
+        message: "Entering Deep Work Mode"
+        sound: subtle_chime
+
+      - type: system
+        command: do_not_disturb
+        args:
+          enable: true
+          duration: 25  # minutes
+
+      - type: keyboard
+        sequence: [ctrl, shift, d]
+        description: "Custom deep work shortcut"
+
+      - type: webhook
+        url: "${FOCUS_WEBHOOK_URL}"
+        method: POST
+        body:
+          event: deep_work_started
+          timestamp: "${timestamp}"
+
+      - type: script
+        path: scripts/deep_work_setup.sh
+
+    maintain_actions:
+      - type: monitor
+        metric: focus_score
+        threshold: 0.6
+        action_on_drop: warn
+
+    exit_actions:
+      - type: system
+        command: do_not_disturb
+        args:
+          enable: false
+
+      - type: notification
+        message: "Deep Work session complete"
+
+    exit_conditions:
+      - state: drowsy
+        duration: 30
+      - manual_exit: true
+      - timeout: 90  # minutes
+
+  # ===========================================================================
+  # Creative Flow
+  # ===========================================================================
+  creative_flow:
+    name: "Creative Flow Mode"
+    description: "Set up environment for creative work and ideation"
+    trigger:
+      state: creative_flow
+      duration: 4.0
+      confidence: 0.7
+
+    entry_actions:
+      - type: notification
+        message: "Creative flow detected - opening creative tools"
+
+      - type: application
+        action: launch
+        apps:
+          - name: "Creative Suite"
+            fallback: ["photoshop", "gimp", "krita"]
+
+      - type: mcp
+        server: blender
+        tool: set_mode
+        args:
+          mode: sculpt
+          sensitivity: "${flow_intensity}"
+
+      - type: mcp
+        server: music
+        tool: play_playlist
+        args:
+          playlist: creative_ambient
+          volume: 0.3
+
+      - type: system
+        command: set_lighting
+        args:
+          preset: creative
+          color: warm
+          brightness: 0.7
+
+    maintain_actions:
+      - type: mcp
+        server: creative_assistant
+        tool: suggest_ideas
+        interval: 300  # every 5 minutes
+        condition:
+          state: creative_flow
+          confidence: 0.6
+
+    exit_actions:
+      - type: system
+        command: save_session
+        args:
+          include_screenshots: true
+
+  # ===========================================================================
+  # Learning Mode
+  # ===========================================================================
+  learning:
+    name: "Learning Mode"
+    description: "Enhance learning with memory anchors and notes"
+    trigger:
+      state: learning
+      duration: 1.0
+      confidence: 0.65
+
+    entry_actions:
+      - type: notification
+        message: "Learning mode activated"
+        subtle: true
+
+      - type: application
+        action: focus
+        app: notes
+
+    on_gamma_burst:
+      - type: keyboard
+        sequence: [ctrl, shift, h]
+        description: "Highlight current selection"
+
+      - type: script
+        inline: |
+          # Create memory anchor
+          timestamp=$(date +%s)
+          echo "Gamma burst at $timestamp" >> ~/learning_log.txt
+
+      - type: mcp
+        server: anki
+        tool: create_card
+        args:
+          deck: auto_captured
+          front: "${selected_text}"
+          tags: ["gamma_burst", "${current_topic}"]
+
+    exit_conditions:
+      - state_change: true
+      - timeout: 30
+
+  # ===========================================================================
+  # Rest & Recovery
+  # ===========================================================================
+  rest_needed:
+    name: "Rest & Recovery"
+    description: "Gentle reminder and assistance for mental recovery"
+    trigger:
+      state: drowsy
+      duration: 10.0
+      confidence: 0.8
+
+    entry_actions:
+      - type: notification
+        message: "You've been working hard. Consider a short break."
+        priority: high
+        persistent: true
+
+      - type: system
+        command: pause_timers
+
+      - type: webhook
+        url: "${AUTOMATION_WEBHOOK_URL}"
+        method: POST
+        body:
+          event: fatigue_detected
+          suggestion: take_break
+
+    suggested_actions:
+      - type: guided
+        name: "5-minute break"
+        actions:
+          - type: timer
+            duration: 300
+          - type: mcp
+            server: music
+            tool: play_playlist
+            args:
+              playlist: relaxation
+              volume: 0.2
+
+      - type: guided
+        name: "Quick meditation"
+        actions:
+          - type: application
+            action: launch
+            app: meditation_app
+
+  # ===========================================================================
+  # Meeting Mode
+  # ===========================================================================
+  meeting_mode:
+    name: "Meeting Mode"
+    description: "Optimize for video calls and presentations"
+    trigger:
+      manual: true
+      # Can also be triggered by calendar events
+
+    entry_actions:
+      - type: system
+        command: audio_profile
+        args:
+          profile: meeting
+          noise_cancellation: true
+
+      - type: notification
+        message: "Meeting mode active - BCI commands adjusted"
+
+    # Reduced sensitivity during meetings
+    overrides:
+      command_sensitivity: 0.5
+      disabled_commands:
+        - scroll_action
+        - creative_mode
+
+    # Meeting-specific commands
+    custom_commands:
+      mute_toggle:
+        trigger:
+          artifact: jaw_clench
+          duration: 0.3
+        action:
+          type: keyboard
+          sequence: [ctrl, shift, m]
+
+      hand_raise:
+        trigger:
+          state: focus
+          duration: 2.0
+        action:
+          type: keyboard
+          sequence: [ctrl, shift, h]
+
+  # ===========================================================================
+  # Presentation Mode
+  # ===========================================================================
+  presentation:
+    name: "Presentation Mode"
+    description: "Control presentations with mental commands"
+    trigger:
+      manual: true
+
+    custom_commands:
+      next_slide:
+        trigger:
+          state: focus
+          duration: 1.0
+        action:
+          type: keyboard
+          key: right
+
+      previous_slide:
+        trigger:
+          artifact: blink
+          count: 2
+        action:
+          type: keyboard
+          key: left
+
+      laser_pointer:
+        trigger:
+          state: deep_focus
+          sustained: true
+        action:
+          type: keyboard
+          key: ctrl
+          hold: true
+
+  # ===========================================================================
+  # Gaming Mode
+  # ===========================================================================
+  gaming:
+    name: "Gaming Mode"
+    description: "BCI-enhanced gaming controls"
+    trigger:
+      manual: true
+
+    # High-speed, low-latency settings
+    settings:
+      processing_latency: low
+      update_rate: 60
+
+    custom_commands:
+      ability_1:
+        trigger:
+          state: focus
+          duration: 0.5
+        action:
+          type: keyboard
+          key: q
+
+      ultimate:
+        trigger:
+          state: deep_focus
+          duration: 2.0
+        action:
+          type: keyboard
+          key: r
+
+    # Connect to game engines
+    integrations:
+      - type: mcp
+        server: godot
+        tools:
+          - name: set_parameter
+            mappings:
+              - brain_metric: focus_score
+                game_param: player_accuracy
+              - brain_metric: relaxation_score
+                game_param: health_regen
+
+# =============================================================================
+# Workflow Groups
+# =============================================================================
+workflow_groups:
+  productivity:
+    workflows:
+      - deep_work
+      - learning
+      - meeting_mode
+    mutual_exclusive: true
+
+  creative:
+    workflows:
+      - creative_flow
+
+  wellness:
+    workflows:
+      - rest_needed
+
+# =============================================================================
+# Global Settings
+# =============================================================================
+global_settings:
+  # Allow multiple workflows simultaneously
+  allow_concurrent: false
+
+  # Priority order for conflicting triggers
+  priority_order:
+    - rest_needed  # Safety first
+    - deep_work
+    - learning
+    - creative_flow
+
+  # Transition settings
+  transition:
+    fade_duration: 2.0  # seconds
+    notify_on_change: true

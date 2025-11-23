@@ -1,0 +1,295 @@
+# NeuroConductor Default Mental State Mappings
+# Maps EEG patterns to commands and actions
+
+# =============================================================================
+# Frequency Band Definitions
+# =============================================================================
+frequency_bands:
+  delta:
+    min: 0.5
+    max: 4.0
+    description: "Deep sleep, unconscious"
+  theta:
+    min: 4.0
+    max: 8.0
+    description: "Drowsiness, creativity, meditation"
+  alpha:
+    min: 8.0
+    max: 13.0
+    description: "Relaxed awareness, calm focus"
+  beta:
+    min: 13.0
+    max: 30.0
+    description: "Active thinking, focus, alertness"
+  gamma:
+    min: 30.0
+    max: 100.0
+    description: "Higher processing, peak focus"
+
+# =============================================================================
+# Mental State Definitions
+# =============================================================================
+mental_states:
+  # Primary focus state - triggers main actions
+  focus:
+    description: "Sustained concentration and attention"
+    bands:
+      beta:
+        relative_power: { min: 0.35, max: 1.0 }
+      alpha:
+        relative_power: { min: 0.0, max: 0.3 }
+      theta:
+        relative_power: { min: 0.0, max: 0.2 }
+    duration: 2.0  # seconds required
+    confidence_threshold: 0.75
+    actions:
+      - primary_action
+
+  # Deep focus - higher threshold for important actions
+  deep_focus:
+    description: "Intense, sustained concentration"
+    bands:
+      beta:
+        relative_power: { min: 0.5, max: 1.0 }
+      gamma:
+        relative_power: { min: 0.1, max: 0.5 }
+      alpha:
+        relative_power: { min: 0.0, max: 0.2 }
+    duration: 5.0
+    confidence_threshold: 0.85
+    actions:
+      - deep_work_mode
+      - critical_action
+
+  # Meditation state - mode switching
+  meditation:
+    description: "Relaxed, calm awareness"
+    bands:
+      alpha:
+        relative_power: { min: 0.4, max: 1.0 }
+      theta:
+        relative_power: { min: 0.15, max: 0.4 }
+      beta:
+        relative_power: { min: 0.0, max: 0.25 }
+    duration: 3.0
+    confidence_threshold: 0.7
+    actions:
+      - mode_switch
+      - relaxation_trigger
+
+  # Creative flow - alpha-theta balance
+  creative_flow:
+    description: "Creative, imaginative state"
+    bands:
+      alpha:
+        relative_power: { min: 0.3, max: 0.5 }
+      theta:
+        relative_power: { min: 0.25, max: 0.45 }
+      beta:
+        relative_power: { min: 0.15, max: 0.35 }
+    duration: 4.0
+    confidence_threshold: 0.7
+    actions:
+      - creative_mode
+      - open_creative_tools
+
+  # Learning state - gamma bursts
+  learning:
+    description: "Active learning and insight"
+    bands:
+      gamma:
+        relative_power: { min: 0.15, max: 1.0 }
+      beta:
+        relative_power: { min: 0.3, max: 0.6 }
+    duration: 1.0
+    confidence_threshold: 0.65
+    actions:
+      - learning_mode
+      - create_memory_anchor
+
+  # Drowsy state - fatigue detection
+  drowsy:
+    description: "Mental fatigue, need rest"
+    bands:
+      theta:
+        relative_power: { min: 0.4, max: 1.0 }
+      alpha:
+        relative_power: { min: 0.2, max: 0.5 }
+      beta:
+        relative_power: { min: 0.0, max: 0.2 }
+    duration: 10.0
+    confidence_threshold: 0.8
+    actions:
+      - suggest_break
+      - fatigue_warning
+
+  # Emergency stop - gamma spike
+  emergency:
+    description: "Emergency stop signal"
+    bands:
+      gamma:
+        relative_power: { min: 0.5, max: 1.0 }
+        spike_detection: true
+    duration: 0.5
+    confidence_threshold: 0.9
+    priority: highest
+    actions:
+      - emergency_stop
+      - halt_all_automation
+
+# =============================================================================
+# Command Patterns (Combined Signals)
+# =============================================================================
+command_patterns:
+  # Confirmation: Focus + deliberate blink
+  confirmation:
+    components:
+      - state: focus
+        weight: 0.6
+      - artifact: blink
+        count: 2
+        window: 1.0
+        weight: 0.4
+    actions:
+      - confirm_action
+
+  # Cancel: Quick eye movement pattern
+  cancel:
+    components:
+      - artifact: eye_movement
+        direction: left_right
+        count: 3
+        window: 2.0
+    actions:
+      - cancel_action
+
+  # Scroll: Jaw clench pattern
+  scroll:
+    components:
+      - artifact: jaw_clench
+        duration: 0.5
+    actions:
+      - scroll_action
+
+# =============================================================================
+# Artifact Detection Settings
+# =============================================================================
+artifacts:
+  blink:
+    channel: AF7, AF8
+    threshold: 100  # microvolts
+    min_duration: 0.1
+    max_duration: 0.4
+
+  jaw_clench:
+    channels: [TP9, TP10]
+    threshold: 50
+    min_duration: 0.3
+
+  eye_movement:
+    channels: [AF7, AF8]
+    horizontal_threshold: 30
+    vertical_threshold: 40
+
+# =============================================================================
+# Action Definitions
+# =============================================================================
+actions:
+  primary_action:
+    type: keyboard
+    default_binding: space
+    description: "Primary selection/activation"
+
+  mode_switch:
+    type: system
+    command: switch_mode
+    description: "Cycle through modes"
+
+  deep_work_mode:
+    type: workflow
+    workflow: deep_work
+    description: "Activate deep work environment"
+
+  creative_mode:
+    type: workflow
+    workflow: creative_flow
+    description: "Activate creative environment"
+
+  learning_mode:
+    type: workflow
+    workflow: learning
+    description: "Activate learning environment"
+
+  emergency_stop:
+    type: system
+    command: emergency_stop
+    priority: highest
+    description: "Immediately halt all automation"
+
+  confirm_action:
+    type: system
+    command: confirm
+    description: "Confirm pending action"
+
+  cancel_action:
+    type: system
+    command: cancel
+    description: "Cancel pending action"
+
+  suggest_break:
+    type: notification
+    message: "Mental fatigue detected. Consider taking a break."
+    description: "Fatigue warning notification"
+
+  scroll_action:
+    type: keyboard
+    binding: scroll_down
+    description: "Scroll down"
+
+# =============================================================================
+# Thresholds and Timing
+# =============================================================================
+timing:
+  # Minimum time between same command (debounce)
+  command_cooldown: 1.0
+
+  # Time to wait for confirmation
+  confirmation_timeout: 5.0
+
+  # Time window for pattern detection
+  pattern_window: 2.0
+
+  # Baseline update interval
+  baseline_update: 300.0  # 5 minutes
+
+# =============================================================================
+# Calibration Defaults
+# =============================================================================
+calibration:
+  # Duration of each calibration phase (seconds)
+  rest_duration: 30
+  focus_duration: 60
+  meditation_duration: 60
+
+  # Number of samples to collect
+  min_samples: 100
+
+  # Outlier rejection
+  outlier_threshold: 2.5  # standard deviations
+
+# =============================================================================
+# Safety Settings
+# =============================================================================
+safety:
+  # Actions requiring confirmation
+  require_confirmation:
+    - critical_action
+    - delete_action
+    - send_action
+
+  # Maximum commands per minute
+  rate_limit: 30
+
+  # Fatigue monitoring
+  fatigue_check_interval: 60  # seconds
+  fatigue_action_threshold: 0.7
